@@ -14,6 +14,8 @@ def main():
     src.add_argument("--folder", type=Path)
     p.add_argument("--out", type=Path, default=Path(".work"))
     p.add_argument("--curve", choices=CURVES, default="arc")
+    p.add_argument("--start", type=int, help="Start second (default: center the excerpt)")
+    p.add_argument("--seconds", type=int, default=60, help="Excerpt length (default: 60)")
     args = p.parse_args()
     try:
         folder = args.folder
@@ -28,7 +30,9 @@ def main():
                 path = folder / (label + ".wav")
                 if not path.exists():
                     synth(path, bpm, notes, vol)
-        tracks, hits = scan(folder, args.out / "analysis.sqlite3")
+        tracks, hits = scan(
+            folder, args.out / "analysis.sqlite3", start=args.start, seconds=args.seconds
+        )
         seq = build(tracks, args.curve)
         export(seq, args.out)
         print(

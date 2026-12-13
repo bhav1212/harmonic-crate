@@ -1,6 +1,7 @@
 import xml.etree.ElementTree as ET
 
 import numpy as np
+import pytest
 import soundfile as sf
 
 from harmonic_crate.audio import Track, analyze, scan, synth
@@ -42,3 +43,26 @@ def test_set_curve_and_both_exports_reference_originals(tmp_path):
     parsed = ET.parse(tmp_path / "rekordbox.xml")
     assert len(parsed.findall(".//COLLECTION/TRACK")) == 3
     assert parsed.find(".//COLLECTION/TRACK").get("Location").startswith("file:")
+
+
+def test_excerpt_selection_and_cache(tmp_path):
+    sr = 22050
+    tone = 0.25 * np.sin(2 * np.pi * 440 * np.arange(2 * sr) / sr)
+    sf.write(tmp_path / "excerpt.wav", np.pad(tone, 2 * sr), sr)
+    cache = tmp_path / "analysis.sqlite"
+    middle, hits = scan(tmp_path, cache, seconds=2)
+    assert hits == 0 and middle[0].energy > 0 and middle[0].seconds == 6
+    assert scan(tmp_path, cache, seconds=2) == (middle, 1)
+    intro, hits = scan(tmp_path, cache, start=0, seconds=2)
+    assert hits == 0 and intro[0].energy == 0
+    longer, hits = scan(tmp_path, cache, start=0, seconds=4)
+    assert hits == 0 and 0 < longer[0].energy < middle[0].energy
+    assert analyze(tmp_path / "excerpt.wav", start=4).energy == 0
+
+
+@pytest.mark.parametrize("start, seconds", [(-1, 2), (None, 1), (2, 3), (4, 2)])
+def test_invalid_excerpt(tmp_path, start, seconds):
+    path = tmp_path / "short.wav"
+    sf.write(path, np.zeros(22050 * 3), 22050)
+    with pytest.raises(ValueError):
+        analyze(path, start=start, seconds=seconds)

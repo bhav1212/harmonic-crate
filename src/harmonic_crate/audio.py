@@ -30,14 +30,22 @@ class Track:
     seconds: float
 
 
-def analyze(path):
+def analyze(path, *, start=None, seconds=60):
+    if start is not None and start < 0:
+        raise ValueError("Excerpt start must be non-negative.")
+    if seconds < 2:
+        raise ValueError("Choose an excerpt of at least two seconds.")
     with sf.SoundFile(path) as f:
         sr = f.samplerate
         duration = len(f) / sr
         if duration < 2:
             raise ValueError(f"{path.name}: use audio of at least two seconds.")
-        f.seek(max(0, (len(f) - sr * 60) // 2))
-        y = f.read(min(len(f), sr * 60), dtype="float32", always_2d=True).mean(axis=1)
+        frames = min(len(f), sr * seconds)
+        offset = (len(f) - frames) // 2 if start is None else start * sr
+        if len(f) - offset < 2 * sr:
+            raise ValueError(f"{path.name}: less than two seconds left at {start}s.")
+        f.seek(offset)
+        y = f.read(frames, dtype="float32", always_2d=True).mean(axis=1)
     if not np.isfinite(y).all():
         raise ValueError(f"{path.name}: non-finite audio.")
     if sr != 22050:
@@ -82,7 +90,7 @@ def analyze(path):
     return Track(str(path.resolve()), bpm, key, round(energy, 3), round(duration, 2))
 
 
-def scan(folder, cache):
+def scan(folder, cache, *, start=None, seconds=60):
     folder = Path(folder).resolve()
     if not folder.is_dir():
         raise ValueError("Choose a local music directory.")
@@ -105,6 +113,8 @@ def scan(folder, cache):
                 raise ValueError("Filenames with newlines cannot be exported safely.")
             stat = path.stat()
             stamp = f"v1:{stat.st_size}:{stat.st_mtime_ns}"
+            if start is not None or seconds != 60:
+                stamp += f":{start}:{seconds}"
             row = db.execute(
                 "SELECT data FROM tracks WHERE path=? AND stamp=?", (str(path), stamp)
             ).fetchone()
@@ -112,7 +122,7 @@ def scan(folder, cache):
                 tracks.append(Track(**json.loads(row[0])))
                 hits += 1
             else:
-                t = analyze(path)
+                t = analyze(path, start=start, seconds=seconds)
                 tracks.append(t)
                 db.execute(
                     "INSERT OR REPLACE INTO tracks VALUES(?,?,?)",

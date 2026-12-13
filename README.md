@@ -27,7 +27,7 @@ With [uv](https://docs.astral.sh/uv/) installed, the first run synthesizes three
 
 ## Configuration and privacy
 
-Use `--folder /path/to/your/music --out /path/to/private/output --curve build` (or `arc`, `cool`). Analysis reads the centre 60 seconds at most. Supported local formats depend on libsndfile (WAV, FLAC, OGG, AIFF and supported MP3). A changed file size or modification time invalidates its cache entry. Unknown key/tempo is shown as `?`, not replaced with a confident guess.
+Use `--folder /path/to/your/music --out /path/to/private/output --curve build` (or `arc`, `cool`). Analysis reads the centre 60 seconds by default. Use `--seconds 30` for the middle 30 seconds or `--start 10 --seconds 30` to begin 10 seconds into each track. Both options take whole seconds. Excerpts stop at the end of the track and must contain at least two seconds. Changing the selection invalidates the cached analysis but preserves the full track duration in exports. Supported local formats depend on libsndfile (WAV, FLAC, OGG, AIFF and supported MP3). A changed file size or modification time invalidates its cache entry. Unknown key/tempo is shown as `?`, not replaced with a confident guess.
 
 **No upload, audio redistribution, fingerprint service, or external model.** Files, absolute paths and cached metadata remain on your device. Do not publish playlists exposing personal paths. Half/double-tempo estimates, modulations and percussion-only recordings need human review. Energy measures loudness, not audience response. XML structure is tested; compatibility with every rekordbox version is not guaranteed.
 
